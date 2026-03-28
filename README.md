@@ -7,7 +7,7 @@
 [![Nuget](https://img.shields.io/nuget/v/Maple.Memory?color=purple)](https://www.nuget.org/packages/Maple.Memory/)
 [![License](https://img.shields.io/github/license/Bia10/Maple.Memory)](https://github.com/Bia10/Maple.Memory/blob/main/LICENSE)
 
-Allocator adapters, primitive read/write facades, and remote x86 call-stub execution for attached Maple process tooling. Cross-platform, trimmable and AOT/NativeAOT compatible.
+Allocator adapters, primitive read/write facades, and remote x86 call-stub execution for attached Maple process tooling. Windows-only, trimmable and AOT/NativeAOT compatible.
 
 ## Packages
 
@@ -19,35 +19,48 @@ Allocator adapters, primitive read/write facades, and remote x86 call-stub execu
 ## Example
 
 ```csharp
-var accessor = new MemoryAccessor(new NullProcessMemory());
-_ = accessor.OwnsProcessMemory;
-accessor.Dispose();
+// Attach to a process and read/write primitive values
+using var processMemory = new NullProcessMemory();
+using var accessor = new MemoryAccessor(processMemory, ownsProcessMemory: false);
+
+// Typed reads: byte, int32, uint32, pointer, bool32
+accessor.TryReadInt32(0x00AB_0100u, out int hp);
+accessor.TryReadPointer(0x00AB_0200u, out uint baseAddr);
+
+// Typed writes
+accessor.TryWriteInt32(0x00AB_0100u, 9999);
+accessor.TryWriteByte(0x00AB_0300u, 0xFF);
+
+// Stable reads retry until two consecutive snapshots match
+Span<byte> snapshot = stackalloc byte[16];
+accessor.TryReadStable(0x00AB_0400u, snapshot, maxAttempts: 3);
 ```
-
-For more examples see [Example Catalogue](#example-catalogue).
-
-## Benchmarks
-
-Benchmarks.
-
-### Detailed Benchmarks
-
-#### Comparison Benchmarks
-
-##### TestBench Benchmark Results
-
-###### Results will be populated here after running `dotnet Build.cs comparison-bench` then `dotnet test`
 
 ## Example Catalogue
 
 The following examples are available in [ReadMeTest.cs](src/Maple.Memory.DocTest/ReadMeTest.cs).
 
-### Example - Empty
+### Example - ShellcodeFactory
 
 ```csharp
-var accessor = new MemoryAccessor(new NullProcessMemory());
-_ = accessor.OwnsProcessMemory;
-accessor.Dispose();
+// Build x86 call stubs for remote thread execution
+byte[] stdcallStub = Execution.ShellcodeFactory.CreateThreadProcCallStub(
+    functionAddress: 0x00AB_CDEFu,
+    arguments: [100u, 200u]
+);
+
+byte[] cdeclStub = Execution.ShellcodeFactory.CreateThreadProcCallStub(
+    functionAddress: 0x00AB_CDEFu,
+    arguments: [100u, 200u],
+    callingConvention: Execution.X86CallingConvention.Cdecl
+);
+
+byte[] thiscallStub = Execution.ShellcodeFactory.CreateThreadProcCallStub(
+    functionAddress: 0x00AB_CDEFu,
+    arguments: [100u],
+    callingConvention: Execution.X86CallingConvention.ThisCall,
+    thisPointer: 0xDEAD_BEEFu
+);
 ```
 
 ## Public API Reference

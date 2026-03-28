@@ -22,11 +22,46 @@ public partial class ReadMeTest
     static readonly string s_readmeFilePath = s_rootDirectory + "README.md";
 
     [Test]
-    public void ReadMeTest_()
+    public void ReadMeTest_MemoryAccessor()
     {
-        var accessor = new MemoryAccessor(new NullProcessMemory());
-        _ = accessor.OwnsProcessMemory;
-        accessor.Dispose();
+        // Attach to a process and read/write primitive values
+        using var processMemory = new NullProcessMemory();
+        using var accessor = new MemoryAccessor(processMemory, ownsProcessMemory: false);
+
+        // Typed reads: byte, int32, uint32, pointer, bool32
+        accessor.TryReadInt32(0x00AB_0100u, out int hp);
+        accessor.TryReadPointer(0x00AB_0200u, out uint baseAddr);
+
+        // Typed writes
+        accessor.TryWriteInt32(0x00AB_0100u, 9999);
+        accessor.TryWriteByte(0x00AB_0300u, 0xFF);
+
+        // Stable reads retry until two consecutive snapshots match
+        Span<byte> snapshot = stackalloc byte[16];
+        accessor.TryReadStable(0x00AB_0400u, snapshot, maxAttempts: 3);
+    }
+
+    [Test]
+    public void ReadMeTest_ShellcodeFactory()
+    {
+        // Build x86 call stubs for remote thread execution
+        byte[] stdcallStub = Execution.ShellcodeFactory.CreateThreadProcCallStub(
+            functionAddress: 0x00AB_CDEFu,
+            arguments: [100u, 200u]
+        );
+
+        byte[] cdeclStub = Execution.ShellcodeFactory.CreateThreadProcCallStub(
+            functionAddress: 0x00AB_CDEFu,
+            arguments: [100u, 200u],
+            callingConvention: Execution.X86CallingConvention.Cdecl
+        );
+
+        byte[] thiscallStub = Execution.ShellcodeFactory.CreateThreadProcCallStub(
+            functionAddress: 0x00AB_CDEFu,
+            arguments: [100u],
+            callingConvention: Execution.X86CallingConvention.ThisCall,
+            thisPointer: 0xDEAD_BEEFu
+        );
     }
 
 #if NET10_0
@@ -44,8 +79,8 @@ public partial class ReadMeTest
 
         var testBlocksToUpdate = new (string StartLineContains, string ReadmeLineBeforeCodeBlock)[]
         {
-            (nameof(ReadMeTest_) + "()", "## Example"),
-            (nameof(ReadMeTest_) + "()", "### Example - Empty"),
+            (nameof(ReadMeTest_MemoryAccessor) + "()", "## Example"),
+            (nameof(ReadMeTest_ShellcodeFactory) + "()", "### Example - ShellcodeFactory"),
         };
 
         readmeLines = UpdateReadme(
@@ -57,78 +92,6 @@ public partial class ReadMeTest
             sourceEndLineOffset: 0,
             sourceWhitespaceToRemove: 8
         );
-
-        var newReadme = string.Join(Environment.NewLine, readmeLines) + Environment.NewLine;
-        File.WriteAllText(s_readmeFilePath, newReadme, System.Text.Encoding.UTF8);
-    }
-
-#if NET10_0
-    [Test]
-#endif
-    public void ReadMeTest_UpdateBenchmarksInMarkdown()
-    {
-        if (!File.Exists(s_readmeFilePath))
-        {
-            return;
-        }
-
-        var benchmarkFileNameToConfig = new Dictionary<
-            string,
-            (string Description, string ReadmeBefore, string ReadmeEnd, string SectionPrefix)
-        >()
-        {
-            {
-                "TestBench.md",
-                ("TestBench Benchmark Results", "##### TestBench Benchmark Results", "## Example Catalogue", "######")
-            },
-        };
-
-        var benchmarksDirectory = Path.Combine(s_rootDirectory, "benchmarks");
-        if (!Directory.Exists(benchmarksDirectory))
-        {
-            return;
-        }
-
-        var processorDirectories = Directory.EnumerateDirectories(benchmarksDirectory).ToArray();
-        var readmeLines = File.ReadAllLines(s_readmeFilePath);
-
-        foreach (var (fileName, config) in benchmarkFileNameToConfig)
-        {
-            var all = "";
-            foreach (var processorDirectory in processorDirectories)
-            {
-                var contentsFilePath = Path.Combine(processorDirectory, fileName);
-                if (!File.Exists(contentsFilePath))
-                {
-                    continue;
-                }
-
-                var versionsFilePath = Path.Combine(processorDirectory, "Versions.txt");
-                var versions = File.ReadAllText(versionsFilePath);
-                var contents = File.ReadAllText(contentsFilePath);
-                var processor = processorDirectory
-                    .Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
-                    .Last();
-                var section = $"{config.SectionPrefix}{processor} - {config.Description} ({versions})";
-                var benchmarkTable = contents.Substring(contents.IndexOf('|'));
-                all += $"{section}{Environment.NewLine}{Environment.NewLine}{benchmarkTable}{Environment.NewLine}";
-            }
-
-            if (all.Length == 0)
-            {
-                continue;
-            }
-
-            readmeLines = ReplaceReadmeLines(
-                readmeLines,
-                [all],
-                config.ReadmeBefore,
-                config.SectionPrefix,
-                0,
-                config.ReadmeEnd,
-                0
-            );
-        }
 
         var newReadme = string.Join(Environment.NewLine, readmeLines) + Environment.NewLine;
         File.WriteAllText(s_readmeFilePath, newReadme, System.Text.Encoding.UTF8);

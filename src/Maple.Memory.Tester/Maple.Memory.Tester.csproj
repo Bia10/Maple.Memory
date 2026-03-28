@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Maple.Memory.Tester</RootNamespace>
+    <OutputType>Exe</OutputType>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Maple.Memory\Maple.Memory.csproj" />
+    <ProjectReference Include="..\Maple.Memory.Execution\Maple.Memory.Execution.csproj" />
+  </ItemGroup>
+</Project>

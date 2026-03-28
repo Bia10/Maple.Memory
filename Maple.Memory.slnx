@@ -1,0 +1,10 @@
+<Solution>
+  <Project Path="src/Maple.Memory/Maple.Memory.csproj" />
+  <Project Path="src/Maple.Memory.Execution/Maple.Memory.Execution.csproj" />
+  <Project Path="src/Maple.Memory.Test/Maple.Memory.Test.csproj" />
+  <Project Path="src/Maple.Memory.Execution.Test/Maple.Memory.Execution.Test.csproj" />
+  <Project Path="src/Maple.Memory.DocTest/Maple.Memory.DocTest.csproj" />
+  <Project Path="src/Maple.Memory.Benchmarks/Maple.Memory.Benchmarks.csproj" />
+  <Project Path="src/Maple.Memory.ComparisonBenchmarks/Maple.Memory.ComparisonBenchmarks.csproj" />
+  <Project Path="src/Maple.Memory.Tester/Maple.Memory.Tester.csproj" />
+</Solution>
